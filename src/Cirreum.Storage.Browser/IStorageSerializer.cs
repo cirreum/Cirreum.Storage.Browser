@@ -3,42 +3,44 @@
 using System.Text.Json.Serialization.Metadata;
 
 /// <summary>
-/// The Serializer for use with <see cref="IAsyncStorageService"/>.
+/// Converts the items of an <see cref="IAsyncStorageService"/> to and from JSON.
 /// </summary>
 public interface IStorageSerializer {
 
 	/// <summary>
-	/// Serialize the specified object to Json text.
+	/// Serializes an object to JSON.
 	/// </summary>
-	/// <typeparam name="T">The Type of object being serialized.</typeparam>
+	/// <typeparam name="T">The type of the object.</typeparam>
 	/// <param name="obj">The object to serialize.</param>
-	/// <returns>The Json text.</returns>
+	/// <returns>The JSON text.</returns>
 	string Serialize<T>(T obj);
 
 	/// <summary>
-	/// Serialize the specified object to Json text.
+	/// Serializes an object to JSON with source-generated type information.
 	/// </summary>
-	/// <typeparam name="T">The Type of object being serialized.</typeparam>
+	/// <typeparam name="T">The type of the object.</typeparam>
 	/// <param name="obj">The object to serialize.</param>
 	/// <param name="typeInfo">The <see cref="JsonTypeInfo"/> for the <typeparamref name="T"/> type.</param>
-	/// <returns>The Json text.</returns>
+	/// <returns>The JSON text.</returns>
 	string Serialize<T>(T obj, JsonTypeInfo<T> typeInfo);
 
 	/// <summary>
-	/// Deserialize the specified string into the requested &lt;T&gt; type
+	/// Deserializes an object from JSON.
 	/// </summary>
-	/// <typeparam name="T">The <see cref="Type"/> to deserialize to.</typeparam>
-	/// <param name="text">The Json text to deserialize.</param>
-	/// <returns>The deserialized object if deserialization was successful; otherwise null.</returns>
+	/// <typeparam name="T">The type of the object.</typeparam>
+	/// <param name="text">The JSON text.</param>
+	/// <returns>The object, or <see langword="null"/> when the text is the JSON value <c>null</c>.</returns>
+	/// <exception cref="System.Text.Json.JsonException">The text is not a <typeparamref name="T"/>.</exception>
 	T? Deserialize<T>(string text);
 
 	/// <summary>
-	/// Deserialize the specified string into the requested &lt;T&gt; type
+	/// Deserializes an object from JSON with source-generated type information.
 	/// </summary>
-	/// <typeparam name="T">The <see cref="Type"/> to deserialize to.</typeparam>
-	/// <param name="text">The Json text to deserialize.</param>
+	/// <typeparam name="T">The type of the object.</typeparam>
+	/// <param name="text">The JSON text.</param>
 	/// <param name="typeInfo">The <see cref="JsonTypeInfo"/> for the <typeparamref name="T"/> type.</param>
-	/// <returns>The deserialized object if deserialization was successful; otherwise null.</returns>
+	/// <returns>The object, or <see langword="null"/> when the text is the JSON value <c>null</c>.</returns>
+	/// <exception cref="System.Text.Json.JsonException">The text is not a <typeparamref name="T"/>.</exception>
 	T? Deserialize<T>(string text, JsonTypeInfo<T> typeInfo);
 
 }

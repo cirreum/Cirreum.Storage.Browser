@@ -3,17 +3,17 @@
 using System.Text.Json;
 
 /// <summary>
-/// Contains options related to Storage.
+/// Options for browser storage.
 /// </summary>
 public class StorageOptions {
+
 	/// <summary>
-	/// Gets or sets the json serializer options.
+	/// Gets or sets the options items are serialized with.
 	/// </summary>
-	/// <value>
-	/// The json serializer options.
-	/// </value>
 	/// <remarks>
-	/// Defaults to <see cref="JsonSerializerOptions.Default"/>.
+	/// Defaults to <see cref="JsonSerializerOptions.Default"/>, which is read-only. Assign a new
+	/// instance to change a setting.
 	/// </remarks>
 	public JsonSerializerOptions JsonSerializerOptions { get; set; } = JsonSerializerOptions.Default;
+
 }

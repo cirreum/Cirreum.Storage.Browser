@@ -1,244 +1,73 @@
-﻿# Cirreum Storage for Browsers
+# Cirreum Storage for Browsers
 
 [![NuGet Version](https://img.shields.io/nuget/v/Cirreum.Storage.Browser.svg?style=flat-square)](https://www.nuget.org/packages/Cirreum.Storage.Browser/)
 [![NuGet Downloads](https://img.shields.io/nuget/dt/Cirreum.Storage.Browser.svg?style=flat-square)](https://www.nuget.org/packages/Cirreum.Storage.Browser/)
 [![GitHub Release](https://img.shields.io/github/v/release/cirreum/Cirreum.Storage.Browser?style=flat-square)](https://github.com/cirreum/Cirreum.Storage.Browser/releases)
+[![.NET](https://img.shields.io/badge/.NET-11.0-003D8F?style=flat-square)](https://dotnet.microsoft.com/)
 
-Core abstractions and contracts for browser storage in Blazor applications. This package provides the interfaces, event arguments, and configuration types used by storage implementations.
+The contract for the local and session storage of the browser, for Blazor WebAssembly applications.
 
-> **Note:** This package contains only the contracts and abstractions.
+## Overview
 
-## What's Included
+This package has no implementation and no dependencies. A Cirreum WebAssembly application already has the services
+registered and ready when its first page loads, so there is nothing to set up. Reference this package from a library that
+works with storage.
 
-This package provides the foundational types for building storage implementations:
-
-### Interfaces
-
-- **`IAsyncStorageService`** - Core storage operations interface
-- **`ILocalStorageService`** - Marker interface for localStorage implementations
-- **`ISessionStorageService`** - Marker interface for sessionStorage implementations
-- **`IStorageSerializer`** - Serialization abstraction for custom serializers
-
-### Event Arguments
-
-- **`StorageChangedEventArgs`** - Event data for storage changes (after operation)
-- **`StorageChangingEventArgs`** - Event data for storage changes (before operation, cancellable)
-
-### Configuration
-
-- **`StorageOptions`** - Configuration options including `JsonSerializerOptions`
-
-## Installation
-
-```bash
-dotnet add package Cirreum.Storage.Browser
-```
+| Service | Shared by | Kept until |
+|---|---|---|
+| `ILocalStorageService` | Every tab of the site | It is removed |
+| `ISessionStorageService` | Nothing: each tab has its own | The tab closes |
 
 ## Usage
 
-This package is typically referenced by:
-
-1. **Implementation libraries** (like `Cirreum.Blazor.Components`) that provide concrete implementations
-2. **Class libraries** that need to work with storage abstractions without depending on a specific implementation
-3. **Applications** when using dependency injection with implementation packages
-
-### In a Class Library
-
-Reference this package to work with storage abstractions:
+Inject the one you need. Both have the same methods, from `IAsyncStorageService`:
 
 ```csharp
-using Cirreum.Storage;
+public sealed class DraftStore(ILocalStorageService storage) {
 
-public class UserService
-{
-    private readonly ILocalStorageService _storage;
-    
-    public UserService(ILocalStorageService storage)
-    {
-        _storage = storage;
-    }
-    
-    public async Task SaveUserAsync(User user)
-    {
-        await _storage.SetItemAsync("current-user", user);
-    }
+	private const string Key = "my-app.draft";
+
+	public Task SaveAsync(Draft draft) => storage.SetItemAsync(Key, draft);
+
+	public Task<Draft?> LoadAsync() => storage.GetItemAsync<Draft>(Key);
+
+	public Task DiscardAsync() => storage.RemoveItemAsync(Key);
+
 }
 ```
 
-### In an Application
+`SetItemAsync` and `GetItemAsync` convert to and from JSON. `SetItemAsStringAsync` and `GetItemAsStringAsync` store a text as
+it is. Use the same pair for reading and writing a key.
 
-Install both this package and an implementation package (e.g., `Cirreum.Storage.Browser`):
-
-```bash
-dotnet add package Cirreum.Storage.Browser
-dotnet add package Cirreum.Blazor.Components
-```
-
-Then register the services:
+For an application that is trimmed, pass the source-generated type information:
 
 ```csharp
-// Program.cs
-using Cirreum.Storage;
-
-builder.Services.AddLocalStorage();
-builder.Services.AddSessionStorage();
+await storage.SetItemAsync("my-app.draft", draft, AppJsonContext.Default.Draft);
 ```
 
-## API Reference
+## Good to know
 
-### IAsyncStorageService
+- **Storage is not safe.** The user and every script on the site can read and change it. Do not keep secrets in it, or base
+  a decision about access on it.
+- **Storage is shared.** The framework keeps items in it too, so prefix your keys. `ClearAsync` removes everything, not only
+  the items of your application.
+- **A missing item gives the default of its type.** Use `GetItemAsync<int?>` to tell a missing number from a stored zero.
+- **An unreadable item throws a `JsonException`**, for example after the shape of your type changed. Catch it where the value
+  is optional, and remove the item.
+- **A write can fail**, when storage is full or the browser does not allow it.
 
-Core interface for storage operations:
+## Serialization
 
-```csharp
-public interface IAsyncStorageService
-{
-    // Initialization
-    ValueTask InitializeAsync();
-    
-    // Basic Operations
-    Task SetItemAsync<T>(string key, T data);
-    Task SetItemAsync<T>(string key, T data, JsonTypeInfo<T> typeInfo);
-    Task SetItemAsStringAsync(string key, string data);
-    Task<T?> GetItemAsync<T>(string key);
-    Task<T?> GetItemAsync<T>(string key, JsonTypeInfo<T> typeInfo);
-    Task<string?> GetItemAsStringAsync(string key);
-    Task RemoveItemAsync(string key);
-    Task RemoveItemsAsync(IEnumerable<string> keys);
-    Task ClearAsync();
-    
-    // Key Management
-    Task<bool> ContainsKeyAsync(string key);
-    Task<IEnumerable<string>> KeysAsync();
-    Task<string?> KeyAsync(int index);
-    Task<int> LengthAsync();
-    
-    // Events
-    event EventHandler<StorageChangingEventArgs> Changing;
-    event EventHandler<StorageChangedEventArgs> Changed;
-}
-```
-
-### ILocalStorageService
-
-Marker interface for localStorage implementations:
-
-```csharp
-public interface ILocalStorageService : IAsyncStorageService { }
-```
-
-### ISessionStorageService
-
-Marker interface for sessionStorage implementations:
-
-```csharp
-public interface ISessionStorageService : IAsyncStorageService { }
-```
-
-### IStorageSerializer
-
-Interface for custom serialization implementations:
-
-```csharp
-public interface IStorageSerializer
-{
-    string Serialize<T>(T obj);
-    string Serialize<T>(T obj, JsonTypeInfo<T> typeInfo);
-    T? Deserialize<T>(string text);
-    T? Deserialize<T>(string text, JsonTypeInfo<T> typeInfo);
-}
-```
-
-## Event Arguments
-
-### StorageChangedEventArgs
-
-Provides data for the `Changed` event (fired after a storage operation completes):
-
-```csharp
-public class StorageChangedEventArgs
-{
-    public string Key { get; set; }        // The storage key that changed
-    public object? OldValue { get; set; }  // Previous value (null if newly created)
-    public object? NewValue { get; set; }  // New value (null if removed)
-}
-```
-
-### StorageChangingEventArgs
-
-Provides data for the `Changing` event (fired before a storage operation executes):
-
-```csharp
-public class StorageChangingEventArgs : StorageChangedEventArgs
-{
-    public bool Cancel { get; set; }  // Set to true to cancel the operation
-}
-```
-
-**Example usage:**
-
-```csharp
-storage.Changing += (sender, e) =>
-{
-    if (e.Key == "protected-key")
-    {
-        e.Cancel = true;  // Prevent the change
-    }
-};
-
-storage.Changed += (sender, e) =>
-{
-    Console.WriteLine($"Key '{e.Key}' changed from {e.OldValue} to {e.NewValue}");
-};
-```
-
-## Configuration
-
-### StorageOptions
-
-Configuration options for storage implementations:
-
-```csharp
-public class StorageOptions
-{
-    public JsonSerializerOptions JsonSerializerOptions { get; set; }
-}
-```
-
-**Configure in your application:**
+Items are serialized with `StorageOptions.JsonSerializerOptions`. The default options are read-only, so assign new ones:
 
 ```csharp
 builder.Services.Configure<StorageOptions>(options =>
-{
-    options.JsonSerializerOptions = new JsonSerializerOptions
-    {
-        PropertyNameCaseInsensitive = true,
-        WriteIndented = true,
-        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
-    };
-});
+	options.JsonSerializerOptions = new(JsonSerializerDefaults.Web));
 ```
 
-## Creating Custom Implementations
+Items that are already in the browsers of your users are read with the new options too.
 
-To create your own storage implementation:
-
-1. Reference this package
-2. Implement `IAsyncStorageService` (or `ILocalStorageService`/`ISessionStorageService`)
-3. Optionally implement `IStorageSerializer` for custom serialization
-4. Register your implementation in the DI container
-
-```csharp
-public class CustomStorageService : ILocalStorageService
-{
-    public ValueTask InitializeAsync() { /* ... */ }
-    public Task SetItemAsync<T>(string key, T data) { /* ... */ }
-    // ... implement other methods
-}
-
-// Register
-builder.Services.AddSingleton<ILocalStorageService, CustomStorageService>();
-```
+For full control, register your own `IStorageSerializer`.
 
 ---
 
